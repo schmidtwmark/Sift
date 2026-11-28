@@ -10,9 +10,9 @@ struct SidebarView: View {
     @Environment(\.undoManager) private var undoManager
     @Binding var selection: SidebarItem?
     @Binding var showSettings: Bool
-    /// Shows All Unread in the reader (iPad and Mac; iPhone pushes it here).
-    @Binding var readingUnread: Bool
     @State private var screenerCount = 0
+    /// Unread messages outside the Screener, Screened Out, Spam and Trash.
+    @State private var unreadCount = 0
     @State private var searchText = ""
     /// Wiggle mode, as on the Home Screen: drag labels to rearrange them, tap
     /// one to change its icon, or add a new one.
@@ -65,9 +65,6 @@ struct SidebarView: View {
         .navigationDestination(for: ThreadRoute.self) { route in
             PushedThreadView(threadId: route.id)
         }
-        .navigationDestination(for: AllUnreadRoute.self) { _ in
-            AllUnreadView()
-        }
     }
 
     private var mailboxList: some View {
@@ -93,9 +90,13 @@ struct SidebarView: View {
             .listSectionMargins(.horizontal, 0)
             #endif
 
-            // System piles: no unread counts, by design. No header: the gap
-            // under the tiles sets them apart.
+            // All Unread, then the system piles. Only All Unread has a count:
+            // unread is what it's for; the piles have none, by design. No
+            // header: the gap under the tiles sets them apart.
             Section {
+                Label("All Unread", systemImage: "envelope.stack")
+                    .badge(unreadCount)
+                    .tag(SidebarItem.allUnread)
                 Label("Everything", systemImage: "square.stack.3d.up").tag(SidebarItem.everything)
                 ForEach(systemMailboxes, id: \.id) { item in
                     Label(item.name, systemImage: item.icon)
@@ -134,9 +135,6 @@ struct SidebarView: View {
                 #endif
             }
             ToolbarItem(placement: .primaryAction) {
-                AllUnreadButton(action: searchesHere ? nil : { readingUnread = true })
-            }
-            ToolbarItem(placement: .primaryAction) {
                 Button("New Message", systemImage: "square.and.pencil") { compose() }
                     .help("New Message (⌘N)")
             }
@@ -170,6 +168,14 @@ struct SidebarView: View {
             do {
                 for try await entries in store.observe(.screener(screener)) {
                     withAnimation(.snappy) { screenerCount = entries.count }
+                }
+            } catch {}
+        }
+        .task(id: model.special) {
+            guard let store = model.store, let excluded = model.special?.quarantined else { return }
+            do {
+                for try await value in store.observe(.unread(excluding: excluded, limit: 0)) {
+                    unreadCount = value.total
                 }
             } catch {}
         }

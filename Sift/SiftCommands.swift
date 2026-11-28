@@ -56,7 +56,7 @@ struct SiftCommands: Commands {
             Button("Senders", systemImage: "person.2") { window?.show(.senders) }
                 .keyboardShortcut("4")
                 .disabled(window == nil)
-            Button("All Unread", systemImage: "envelope.stack") { window?.showAllUnread() }
+            Button("All Unread", systemImage: "envelope.stack") { window?.show(.allUnread) }
                 .keyboardShortcut("5")
                 .disabled(window == nil)
             #if os(macOS)

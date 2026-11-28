@@ -11,6 +11,8 @@ struct AllUnreadView: View {
     @Environment(\.undoManager) private var undoManager
     @Environment(\.compose) private var compose
     @Environment(\.openWindow) private var openWindow
+    /// Shows a conversation beside the page (iPad and Mac). Nil pushes it (iPhone).
+    var openConversation: ((String) -> Void)?
     @State private var unread = LiveQuery<UnreadMail>()
     @State private var reading = LiveQuery<ReadingMessages>()
     /// What's on the page. Unset until the first look at what's unread.
@@ -132,8 +134,7 @@ struct AllUnreadView: View {
         }
     }
 
-    /// The whole conversation, when there's more to it than this message: in
-    /// its own window on the Mac, pushed elsewhere.
+    /// The whole conversation, when there's more to it than this message.
     @ViewBuilder private func conversationLink(_ message: MessageRecord) -> some View {
         let size = reading.value?.conversationSizes[message.threadId] ?? 1
         if size > 1 {
@@ -144,12 +145,21 @@ struct AllUnreadView: View {
             .font(.caption.weight(.medium))
             .lineLimit(1)
             .fixedSize()
-            #if os(macOS)
-            Button { openWindow(id: "thread", value: message.threadId) } label: { label }
-                .buttonStyle(.link)
-            #else
-            NavigationLink(value: ThreadRoute(id: message.threadId)) { label }
-            #endif
+            if let openConversation {
+                Button { openConversation(message.threadId) } label: { label }
+                    #if os(macOS)
+                    .buttonStyle(.link)
+                    #else
+                    .buttonStyle(.borderless)
+                    #endif
+            } else {
+                #if os(macOS)
+                Button { openWindow(id: "thread", value: message.threadId) } label: { label }
+                    .buttonStyle(.link)
+                #else
+                NavigationLink(value: ThreadRoute(id: message.threadId)) { label }
+                #endif
+            }
         }
     }
 
@@ -230,46 +240,5 @@ struct UnreadSection: Identifiable, Hashable {
     init(_ copies: [MessageRecord]) {
         ids = copies.map(\.id)
         receivedAt = copies.map(\.receivedAt).max() ?? .distantPast
-    }
-}
-
-/// Pushes All Unread on iPhone, where the home screen is a navigation stack:
-/// by value, so its conversation links find their destination, as search's do.
-struct AllUnreadRoute: Hashable {}
-
-/// Opens All Unread, showing how many messages are waiting to be read. `action`
-/// nil pushes it (iPhone).
-struct AllUnreadButton: View {
-    @Environment(AppModel.self) private var model
-    var action: (() -> Void)?
-    @State private var count = 0
-
-    var body: some View {
-        Group {
-            if let action {
-                Button(action: action) { label }
-            } else {
-                NavigationLink(value: AllUnreadRoute()) { label }
-            }
-        }
-        .accessibilityLabel(count == 1 ? "All Unread, 1 message" : "All Unread, \(count) messages")
-        .help("All Unread (⌘5)")
-        .task(id: model.special) {
-            guard let store = model.store, let excluded = model.special?.quarantined else { return }
-            do {
-                for try await value in store.observe(.unread(excluding: excluded, limit: 0)) {
-                    withAnimation(.snappy) { count = value.total }
-                }
-            } catch {}
-        }
-    }
-
-    private var label: some View {
-        HStack(spacing: 5) {
-            Image(systemName: "envelope.stack")
-            if count > 0 {
-                Text(count, format: .number).monospacedDigit()
-            }
-        }
     }
 }

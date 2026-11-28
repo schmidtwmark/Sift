@@ -11,6 +11,7 @@ extension SidebarItem {
         case .screener: "screener"
         case .everything: "everything"
         case .senders: "senders"
+        case .allUnread: "allUnread"
         case .mailbox(let id): "mailbox:\(id)"
         }
     }
@@ -20,6 +21,7 @@ extension SidebarItem {
         case "screener": self = .screener
         case "everything": self = .everything
         case "senders": self = .senders
+        case "allUnread": self = .allUnread
         case let key where key.hasPrefix("mailbox:"): self = .mailbox(String(key.dropFirst(8)))
         default: return nil
         }
@@ -100,7 +102,6 @@ struct MailSelection {
 /// Window-level commands: navigation, search and compose.
 struct WindowCommands {
     var show: (SidebarItem) -> Void
-    var showAllUnread: () -> Void
     var focusSearch: () -> Void
     var compose: (ComposeRequest) -> Void
     /// True while typing in the search field, so ⌘⌫ edits text instead of trashing mail.

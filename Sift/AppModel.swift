@@ -10,6 +10,8 @@ import UIKit
 enum SidebarItem: Hashable {
     case screener
     case mailbox(String)
+    /// Every unread message on one page (`AllUnreadView`).
+    case allUnread
     case everything
     case senders
 }
